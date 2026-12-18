@@ -1,3 +1,5 @@
+import { useId } from 'react';
+
 interface SiteLogoIconProps {
   size?: number;
   className?: string;
@@ -5,34 +7,51 @@ interface SiteLogoIconProps {
 }
 
 export function SiteLogoIcon({ size = 28, className, style }: SiteLogoIconProps) {
-  // Unique gradient ID per render instance to avoid SVG defs collision
-  const gradId = `fireGrad-${Math.random().toString(36).substr(2, 5)}`;
+  const rawId = useId();
+  const gradId = `hg-logo-grad-${rawId.replace(/:/g, '')}`;
 
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       width={size}
       height={size}
-      viewBox="0 0 24 24"
-      fill={`url(#${gradId})`}
-      stroke="none"
+      viewBox="0 0 36 36"
+      fill="none"
       className={className}
       style={{
         display: 'inline-block',
         verticalAlign: 'middle',
         flexShrink: 0,
-        filter: 'drop-shadow(0 2px 6px rgba(255, 100, 0, 0.35))',
         ...style,
       }}
+      aria-hidden="true"
     >
       <defs>
-        <linearGradient id={gradId} x1="0%" y1="100%" x2="0%" y2="0%">
-          <stop offset="0%" stopColor="#ff3300" />
-          <stop offset="45%" stopColor="#ff8800" />
-          <stop offset="100%" stopColor="#ffdd00" />
+        <linearGradient id={gradId} x1="0%" y1="100%" x2="100%" y2="0%">
+          <stop offset="0%" stopColor="#ff4d4d" />
+          <stop offset="55%" stopColor="#ff8833" />
+          <stop offset="100%" stopColor="#ffd166" />
         </linearGradient>
       </defs>
-      <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+      {/* Tactile rounded grid badge */}
+      <rect x="3" y="3" width="30" height="30" rx="8" fill="#fff9c4" stroke="#2d2d2d" strokeWidth="2.6" />
+      {/* Mini habit cells */}
+      <rect x="7.5" y="7.5" width="6.2" height="6.2" rx="2" fill={`url(#${gradId})`} stroke="#2d2d2d" strokeWidth="1.8" />
+      <rect x="14.9" y="7.5" width="6.2" height="6.2" rx="2" fill={`url(#${gradId})`} stroke="#2d2d2d" strokeWidth="1.8" />
+      <rect x="22.3" y="7.5" width="6.2" height="6.2" rx="2" fill="#2b9348" stroke="#2d2d2d" strokeWidth="1.8" />
+
+      <rect x="7.5" y="14.9" width="6.2" height="6.2" rx="2" fill={`url(#${gradId})`} stroke="#2d2d2d" strokeWidth="1.8" />
+      <rect x="14.9" y="14.9" width="6.2" height="6.2" rx="2" fill="#2b9348" stroke="#2d2d2d" strokeWidth="1.8" />
+      <rect x="22.3" y="14.9" width="6.2" height="6.2" rx="2" fill="#ffffff" stroke="#2d2d2d" strokeWidth="1.8" />
+
+      <rect x="7.5" y="22.3" width="6.2" height="6.2" rx="2" fill="#ffffff" stroke="#2d2d2d" strokeWidth="1.8" />
+      <rect x="14.9" y="22.3" width="6.2" height="6.2" rx="2" fill={`url(#${gradId})`} stroke="#2d2d2d" strokeWidth="1.8" />
+      <rect x="22.3" y="22.3" width="6.2" height="6.2" rx="2" fill="#2b9348" stroke="#2d2d2d" strokeWidth="1.8" />
+
+      {/* Crisp checkmark accent on top-right completed cell */}
+      <path d="M23.8 10.6l1.1 1.1 2.2-2.2" stroke="#ffffff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M16.4 18l1.1 1.1 2.2-2.2" stroke="#ffffff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M23.8 25.4l1.1 1.1 2.2-2.2" stroke="#ffffff" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }

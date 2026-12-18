@@ -1,112 +1,201 @@
-import { useState, useMemo, useEffect, useRef } from 'react';
-import * as LucideIcons from 'lucide-react';
-import { LucideIcon } from './LucideIcon';
+import { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
+import {
+  ALL_ICONS,
+  CATEGORY_COUNTS,
+  ICON_CATEGORIES,
+  canonicalIconId,
+  resolveIcon,
+  searchIcons,
+} from '../icons/registry';
+import type { HabitIconDef, IconCategoryId, IconVariant } from '../icons/types';
+import { HabitIcon } from './HabitIcon';
+
+const RECENT_STORAGE_KEY = 'habitgrid_recent_icons_v1';
+const MAX_RECENT = 12;
+
+function loadRecentIcons(): string[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(RECENT_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) {
+      return parsed.filter((id): id is string => typeof id === 'string' && Boolean(resolveIcon(id)));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return [];
+}
+
+function saveRecentIcon(iconId: string) {
+  if (typeof window === 'undefined') return;
+  try {
+    const canonical = canonicalIconId(iconId);
+    const existing = loadRecentIcons().filter((id) => canonicalIconId(id) !== canonical);
+    const next = [canonical, ...existing].slice(0, MAX_RECENT);
+    localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 interface IconPickerProps {
-  onSelect: (iconName: string) => void;
+  selectedIcon?: string;
+  iconVariant?: IconVariant;
+  onChangeVariant?: (variant: IconVariant) => void;
+  onSelect: (iconId: string) => void;
   onClose: () => void;
   triggerRef: React.RefObject<HTMLElement | null>;
 }
 
-// Categorized icon sets
-const iconCategories: Record<string, { name: string; title: string }[]> = {
-  All: [],
-  Health: [
-    { name: 'Droplet', title: 'Water' },
-    { name: 'Dumbbell', title: 'Workout' },
-    { name: 'Apple', title: 'Diet' },
-    { name: 'Salad', title: 'Veggies' },
-    { name: 'Bed', title: 'Sleep' },
-    { name: 'Scale', title: 'Weight' },
-    { name: 'Heart', title: 'Self-Care' },
-    { name: 'Activity', title: 'Health' },
-    { name: 'Thermometer', title: 'Temp' },
-    { name: 'Pill', title: 'Meds' },
-    { name: 'Bike', title: 'Cardio' },
-    { name: 'Footprints', title: 'Steps' },
-  ],
-  Mind: [
-    { name: 'Brain', title: 'Meditation' },
-    { name: 'BookOpen', title: 'Read' },
-    { name: 'PenTool', title: 'Journal' },
-    { name: 'GraduationCap', title: 'Learn' },
-    { name: 'Smile', title: 'Mood' },
-    { name: 'SmilePlus', title: 'Gratitude' },
-    { name: 'Sun', title: 'Morning' },
-    { name: 'Moon', title: 'Night' },
-    { name: 'Compass', title: 'Focus' },
-    { name: 'Lightbulb', title: 'Ideas' },
-  ],
-  Lifestyle: [
-    { name: 'Coffee', title: 'Coffee' },
-    { name: 'Flame', title: 'Streak' },
-    { name: 'Camera', title: 'Progress' },
-    { name: 'Music', title: 'Music' },
-    { name: 'Paintbrush', title: 'Art' },
-    { name: 'Laptop', title: 'Work' },
-    { name: 'DollarSign', title: 'Money' },
-    { name: 'TreePine', title: 'Outdoors' },
-    { name: 'Utensils', title: 'Meals' },
-    { name: 'Sparkles', title: 'Grooming' },
-    { name: 'Ban', title: 'Quit' },
-    { name: 'CheckSquare', title: 'Task' },
-  ],
-};
+type CategoryTab = 'all' | 'recent' | IconCategoryId;
 
-// Flatten all to the "All" category (deduplicated)
-const allIconsFlatUniq: { name: string; title: string }[] = [];
-const seen = new Set<string>();
-for (const cat of Object.values(iconCategories)) {
-  for (const icon of cat) {
-    if (!seen.has(icon.name)) {
-      seen.add(icon.name);
-      allIconsFlatUniq.push(icon);
-    }
-  }
-}
-iconCategories['All'] = allIconsFlatUniq;
-
-// Get all icon keys once for search
-const allIconKeys = Object.keys(LucideIcons).filter(
-  (key) =>
-    typeof (LucideIcons as any)[key] === 'function' ||
-    (typeof (LucideIcons as any)[key] === 'object' && (LucideIcons as any)[key] !== null)
-);
-
-export function IconPicker({ onSelect, onClose, triggerRef }: IconPickerProps) {
+export function IconPicker({
+  selectedIcon,
+  iconVariant = 'duotone',
+  onChangeVariant,
+  onSelect,
+  onClose,
+  triggerRef,
+}: IconPickerProps) {
   const [search, setSearch] = useState('');
-  const [activeCategory, setActiveCategory] = useState<string>('All');
+  const [activeCategory, setActiveCategory] = useState<CategoryTab>('all');
+  const [recentIds, setRecentIds] = useState<string[]>(() => loadRecentIcons());
+  const [focusedIdx, setFocusedIdx] = useState(0);
+  const [hoveredIcon, setHoveredIcon] = useState<HabitIconDef | null>(null);
+  const [mounted, setMounted] = useState(false);
+
   const popoverRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
 
-  // Filter icons based on search query or active category
+  const activeCanonical = selectedIcon ? canonicalIconId(selectedIcon) : undefined;
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const recentIcons = useMemo(() => {
+    const list: HabitIconDef[] = [];
+    for (const id of recentIds) {
+      const def = resolveIcon(id);
+      if (def) list.push(def);
+    }
+    return list;
+  }, [recentIds]);
+
   const iconsToRender = useMemo(() => {
     if (search.trim()) {
-      const query = search.toLowerCase();
-      const searchMatches = allIconKeys
-        .filter((name) => name.toLowerCase().includes(query))
-        .sort((a, b) => {
-          // Exact start match first
-          const aStarts = a.toLowerCase().startsWith(query);
-          const bStarts = b.toLowerCase().startsWith(query);
-          if (aStarts && !bStarts) return -1;
-          if (!aStarts && bStarts) return 1;
-          return a.localeCompare(b);
-        })
-        .slice(0, 60);
-      return searchMatches.map((name) => ({ name, title: name.replace(/([A-Z])/g, ' $1').trim() }));
+      const scope =
+        activeCategory === 'recent' || activeCategory === 'all' ? 'all' : activeCategory;
+      return searchIcons(search, scope);
     }
-    return iconCategories[activeCategory] || iconCategories['All'];
+    if (activeCategory === 'recent') return recentIcons;
+    if (activeCategory === 'all') return ALL_ICONS;
+    return searchIcons('', activeCategory);
+  }, [search, activeCategory, recentIcons]);
+
+  // Reset focused index when result set changes
+  useEffect(() => {
+    setFocusedIdx(0);
   }, [search, activeCategory]);
 
-  // Handle click outside to close
+  // Preview icon defaults to hovered -> focused -> selected -> first icon
+  const previewIcon =
+    hoveredIcon ||
+    iconsToRender[focusedIdx] ||
+    (activeCanonical ? resolveIcon(activeCanonical) : undefined) ||
+    ALL_ICONS[0];
+
+  const previewCategoryLabel = useMemo(() => {
+    if (!previewIcon) return '';
+    return ICON_CATEGORIES.find((c) => c.id === previewIcon.category)?.label ?? previewIcon.category;
+  }, [previewIcon]);
+
+  const handleSelectIcon = useCallback(
+    (iconId: string) => {
+      saveRecentIcon(iconId);
+      setRecentIds(loadRecentIcons());
+      onSelect(iconId);
+      onClose();
+    },
+    [onSelect, onClose]
+  );
+
+  // Viewport-aware smart positioning (auto-flip above/below, clamp left/right)
+  const [position, setPosition] = useState<React.CSSProperties>({
+    position: 'fixed',
+    top: '-9999px',
+    left: '-9999px',
+    visibility: 'hidden',
+  });
+
+  const updatePosition = useCallback(() => {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+
+    const rect = trigger.getBoundingClientRect();
+    const margin = 12;
+    const popoverWidth = Math.min(460, window.innerWidth - margin * 2);
+    const estimatedHeight = popoverRef.current?.offsetHeight || 490;
+
+    let left = rect.left;
+    if (left + popoverWidth > window.innerWidth - margin) {
+      left = Math.max(margin, window.innerWidth - popoverWidth - margin);
+    }
+    if (left < margin) left = margin;
+
+    const spaceBelow = window.innerHeight - rect.bottom - margin;
+    const spaceAbove = rect.top - margin;
+
+    let top = rect.bottom + 8;
+    if (spaceBelow < estimatedHeight && spaceAbove > spaceBelow) {
+      top = Math.max(margin, rect.top - estimatedHeight - 8);
+    } else if (top + estimatedHeight > window.innerHeight - margin) {
+      top = Math.max(margin, window.innerHeight - estimatedHeight - margin);
+    }
+
+    setPosition({
+      position: 'fixed',
+      top: `${Math.round(top)}px`,
+      left: `${Math.round(left)}px`,
+      width: `${Math.round(popoverWidth)}px`,
+      zIndex: 9999,
+      visibility: 'visible',
+    });
+  }, [triggerRef]);
+
+  useLayoutEffect(() => {
+    if (!mounted) return;
+    updatePosition();
+    const handleResize = () => updatePosition();
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('scroll', handleResize, true);
+    return () => {
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('scroll', handleResize, true);
+    };
+  }, [mounted, updatePosition]);
+
+  // Focus search on open
+  useEffect(() => {
+    if (mounted) {
+      const t = window.setTimeout(() => searchRef.current?.focus(), 10);
+      return () => window.clearTimeout(t);
+    }
+  }, [mounted]);
+
+  // Close on outside click or Escape
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
+      const target = event.target as Node;
       if (
         popoverRef.current &&
-        !popoverRef.current.contains(event.target as Node) &&
+        !popoverRef.current.contains(target) &&
         triggerRef.current &&
-        !triggerRef.current.contains(event.target as Node)
+        !triggerRef.current.contains(target)
       ) {
         onClose();
       }
@@ -115,85 +204,240 @@ export function IconPicker({ onSelect, onClose, triggerRef }: IconPickerProps) {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [onClose, triggerRef]);
 
-  // Position popover relative to trigger
-  const [position, setPosition] = useState<React.CSSProperties>({ display: 'none' });
-
-  useEffect(() => {
-    if (triggerRef.current) {
-      const rect = triggerRef.current.getBoundingClientRect();
-      const scrollTop = window.scrollY || document.documentElement.scrollTop;
-      const scrollLeft = window.scrollX || document.documentElement.scrollLeft;
-
-      setPosition({
-        position: 'absolute',
-        top: `${rect.bottom + scrollTop + 8}px`,
-        left: `${Math.min(window.innerWidth - 300, rect.left + scrollLeft)}px`,
-        zIndex: 1000,
-      });
+  // Keyboard navigation across the 6-column icon grid
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    const cols = 6;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      onClose();
+      return;
     }
-  }, [triggerRef]);
+    if (iconsToRender.length === 0) return;
 
-  const categoryKeys = Object.keys(iconCategories);
+    if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      setHoveredIcon(null);
+      setFocusedIdx((prev) => Math.min(iconsToRender.length - 1, prev + 1));
+    } else if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      setHoveredIcon(null);
+      setFocusedIdx((prev) => Math.max(0, prev - 1));
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setHoveredIcon(null);
+      setFocusedIdx((prev) => Math.min(iconsToRender.length - 1, prev + cols));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setHoveredIcon(null);
+      setFocusedIdx((prev) => Math.max(0, prev - cols));
+    } else if (e.key === 'Enter' && document.activeElement === searchRef.current) {
+      const chosen = iconsToRender[focusedIdx];
+      if (chosen) {
+        e.preventDefault();
+        handleSelectIcon(chosen.id);
+      }
+    }
+  };
 
-  return (
-    <div ref={popoverRef} className="icon-popover" style={position}>
+  // Scroll focused icon into view when navigating with keyboard
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const item = grid.querySelector(`[data-idx="${focusedIdx}"]`) as HTMLElement | null;
+    if (item && typeof item.scrollIntoView === 'function') {
+      item.scrollIntoView({ block: 'nearest' });
+    }
+  }, [focusedIdx]);
+
+  if (!mounted) return null;
+
+  const content = (
+    <div
+      ref={popoverRef}
+      className="icon-popover"
+      style={position}
+      role="dialog"
+      aria-label="Custom icon library picker"
+      onKeyDown={handleKeyDown}
+    >
+      {/* Header with live enlarged preview */}
+      <div className="icon-picker-hero">
+        <div className="icon-picker-preview-box">
+          {previewIcon && <HabitIcon name={previewIcon.id} size={36} variant={iconVariant} />}
+        </div>
+        <div className="icon-picker-preview-meta">
+          <div className="icon-picker-preview-title-row">
+            <span className="icon-picker-preview-title">{previewIcon?.title ?? 'Icon Library'}</span>
+            {previewCategoryLabel && (
+              <span className="icon-picker-preview-cat">{previewCategoryLabel}</span>
+            )}
+          </div>
+          <p className="icon-picker-preview-keywords">
+            {previewIcon ? previewIcon.keywords.slice(0, 4).join(' · ') : `${ALL_ICONS.length} custom icons`}
+          </p>
+        </div>
+        <button
+          type="button"
+          className="icon-picker-close"
+          onClick={onClose}
+          title="Close picker (Esc)"
+          aria-label="Close icon picker"
+        >
+          ×
+        </button>
+      </div>
+
       {/* Search input */}
       <div className="icon-search-container">
-        <svg className="icon-search-icon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <svg
+          className="icon-search-icon"
+          xmlns="http://www.w3.org/2000/svg"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
           <circle cx="11" cy="11" r="8" />
           <path d="m21 21-4.35-4.35" />
         </svg>
         <input
           ref={searchRef}
           type="text"
-          placeholder="Search any icon..."
+          placeholder={`Search ${ALL_ICONS.length} custom icons (e.g. run, tea, coding)...`}
           value={search}
-          onChange={(e) => {
-            setSearch(e.target.value);
-            if (e.target.value) setActiveCategory('All');
-          }}
-          autoFocus
+          onChange={(e) => setSearch(e.target.value)}
           autoComplete="off"
         />
+        {search && (
+          <button
+            type="button"
+            className="icon-search-clear"
+            onClick={() => {
+              setSearch('');
+              searchRef.current?.focus();
+            }}
+            aria-label="Clear search"
+          >
+            ×
+          </button>
+        )}
       </div>
 
-      {/* Category chips */}
-      {!search && (
-        <div className="icon-categories">
-          {categoryKeys.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              className={`icon-category-chip${activeCategory === cat ? ' active' : ''}`}
-              onClick={() => setActiveCategory(cat)}
-            >
-              {cat}
-            </button>
-          ))}
-        </div>
-      )}
+      {/* Category pills with counts */}
+      <div className="icon-categories" role="tablist" aria-label="Icon categories">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeCategory === 'all'}
+          className={`icon-category-chip${activeCategory === 'all' ? ' active' : ''}`}
+          onClick={() => setActiveCategory('all')}
+        >
+          All <span className="icon-chip-count">{CATEGORY_COUNTS.all}</span>
+        </button>
+        {recentIcons.length > 0 && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeCategory === 'recent'}
+            className={`icon-category-chip${activeCategory === 'recent' ? ' active' : ''}`}
+            onClick={() => setActiveCategory('recent')}
+          >
+            Recent <span className="icon-chip-count">{recentIcons.length}</span>
+          </button>
+        )}
+        {ICON_CATEGORIES.map((cat) => (
+          <button
+            key={cat.id}
+            type="button"
+            role="tab"
+            aria-selected={activeCategory === cat.id}
+            className={`icon-category-chip${activeCategory === cat.id ? ' active' : ''}`}
+            onClick={() => setActiveCategory(cat.id)}
+            title={cat.label}
+          >
+            <HabitIcon name={cat.icon} size={13} variant="ink" />
+            <span>{cat.shortLabel}</span>
+            <span className="icon-chip-count">{CATEGORY_COUNTS[cat.id]}</span>
+          </button>
+        ))}
+      </div>
 
       {/* Icon grid */}
-      <div className="icon-list">
+      <div ref={gridRef} className="icon-list" role="listbox" aria-label="Icons">
         {iconsToRender.length === 0 ? (
-          <div className="icon-no-results">No icons found for "{search}"</div>
+          <div className="icon-no-results">
+            {search ? (
+              <>
+                No icons matched <strong>"{search}"</strong>.{' '}
+                {activeCategory !== 'all' && (
+                  <button
+                    type="button"
+                    className="icon-reset-filter-link"
+                    onClick={() => setActiveCategory('all')}
+                  >
+                    Search all {ALL_ICONS.length} icons
+                  </button>
+                )}
+              </>
+            ) : (
+              'No recently used icons yet — pick one to get started!'
+            )}
+          </div>
         ) : (
-          iconsToRender.map((item) => (
-            <span
-              key={item.name}
-              className="icon-list-item"
-              title={item.title}
-              onClick={() => {
-                onSelect(item.name);
-                onClose();
-              }}
-            >
-              <LucideIcon name={item.name} size={18} />
-              <span className="icon-list-item-label">{item.title}</span>
-            </span>
-          ))
+          iconsToRender.map((item, idx) => {
+            const isSelected = activeCanonical === item.id;
+            const isFocused = idx === focusedIdx;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="option"
+                data-idx={idx}
+                aria-selected={isSelected}
+                className={`icon-list-item${isSelected ? ' selected' : ''}${isFocused ? ' focused' : ''}`}
+                title={`${item.title} — ${item.keywords.slice(0, 3).join(', ')}`}
+                onMouseEnter={() => {
+                  setHoveredIcon(item);
+                  setFocusedIdx(idx);
+                }}
+                onMouseLeave={() => setHoveredIcon(null)}
+                onClick={() => handleSelectIcon(item.id)}
+              >
+                <HabitIcon name={item.id} size={26} variant={iconVariant} />
+                <span className="icon-list-item-label">{item.title}</span>
+              </button>
+            );
+          })
         )}
+      </div>
+
+      {/* Footer: count + optional style switcher */}
+      <div className="icon-picker-footer">
+        <span className="icon-picker-count">
+          {iconsToRender.length} {iconsToRender.length === 1 ? 'icon' : 'icons'}
+          {search ? ` for "${search}"` : ''}
+        </span>
+        {onChangeVariant && (
+          <div className="icon-variant-switch" role="group" aria-label="Icon style">
+            {(['duotone', 'ink', 'bold'] as IconVariant[]).map((v) => (
+              <button
+                key={v}
+                type="button"
+                className={`icon-variant-btn${iconVariant === v ? ' active' : ''}`}
+                onClick={() => onChangeVariant(v)}
+                title={`Switch icon style to ${v}`}
+              >
+                {v === 'duotone' ? 'Duotone' : v === 'ink' ? 'Ink' : 'Bold'}
+              </button>
+            ))}
+          </div>
+        )}
+        <span className="icon-picker-kbd">↑↓←→ · ↵</span>
       </div>
     </div>
   );
+
+  return createPortal(content, document.body);
 }

@@ -1,7 +1,9 @@
 import { Link } from '@tanstack/react-router';
 import type { HabitTemplate } from '../lib/templates';
 import { templates } from '../lib/templates';
+import { themeColorPresets } from '../lib/gridUtils';
 import { LucideIcon } from './LucideIcon';
+import { HabitIcon } from './HabitIcon';
 import { SiteLogoIcon } from './SiteLogoIcon';
 import { TemplateCard } from './TemplateCard';
 
@@ -13,11 +15,11 @@ export function TemplatePage({ template }: TemplatePageProps) {
   const relatedTemplates = template.relatedSlugs
     .map((slug) => templates[slug])
     .filter(Boolean);
+  const theme = themeColorPresets[template.themePreset] || themeColorPresets['monochrome'];
 
   return (
     <div className="tpl-shell">
       <div className="tpl-inner">
-
         {/* Unified Header Navigation */}
         <nav className="tpl-nav">
           <Link to="/templates" className="tpl-nav-back">
@@ -25,7 +27,7 @@ export function TemplatePage({ template }: TemplatePageProps) {
             Back to Templates Gallery
           </Link>
           <Link to="/" className="tpl-nav-logo">
-            <SiteLogoIcon size={22} />
+            <SiteLogoIcon size={24} />
             <span>HabitGrid</span>
           </Link>
         </nav>
@@ -53,8 +55,8 @@ export function TemplatePage({ template }: TemplatePageProps) {
             <div className="tpl-habits-grid">
               {template.habits.map((habit, idx) => (
                 <div key={idx} className="tpl-habit-chip">
-                  <LucideIcon name={habit.icon} size={15} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-                  {habit.name}
+                  <HabitIcon name={habit.icon} size={20} style={{ color: theme.text }} />
+                  <span>{habit.name}</span>
                 </div>
               ))}
             </div>
@@ -65,7 +67,7 @@ export function TemplatePage({ template }: TemplatePageProps) {
             to="/"
             search={{ template: template.slug }}
             className="btn btn-primary"
-            style={{ textDecoration: 'none', padding: '12px 22px', fontSize: '14px', alignSelf: 'flex-start' }}
+            style={{ textDecoration: 'none', padding: '12px 22px', fontSize: '15px', alignSelf: 'flex-start' }}
           >
             <LucideIcon name="Sliders" size={15} />
             Customize &amp; Print This Template
@@ -91,11 +93,11 @@ export function TemplatePage({ template }: TemplatePageProps) {
               like Andy Frisella's 75 days.
             </li>
             <li>
-              <strong>Choose Aesthetics:</strong> Pick a design style and curated color palette like
-              "Royal Violet", "Mint Emerald", or enter custom hex codes.
+              <strong>Choose Aesthetics:</strong> Pick a design style, icon finish (Duotone, Ink, or Bold),
+              and curated color palette like "Royal Violet", "Mint Emerald", or custom hex codes.
             </li>
             <li>
-              <strong>Add Layout Elements:</strong> Include a start date block, notes section, or icon legend.
+              <strong>Add Layout Elements:</strong> Include a start date block, notes section, or custom icon legend.
             </li>
             <li>
               <strong>Export:</strong> Click export to instantly download your ready-to-print vector PDF.
@@ -135,7 +137,6 @@ export function TemplatePage({ template }: TemplatePageProps) {
             </section>
           </>
         )}
-
       </div>
     </div>
   );

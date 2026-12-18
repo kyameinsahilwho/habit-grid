@@ -1,5 +1,3 @@
-import { themeColorPresets } from './gridUtils';
-
 export interface PageItem {
   habit: { id: string; name: string; icon: string };
   segments: any[][];
@@ -54,7 +52,7 @@ export function paginateHabits({
         : letterWidth;
 
   const horizontalMarginPadding = 100; // 50px padding * 2
-  const habitLabelColumnWidth = 150; // habit labels column width
+  const habitLabelColumnWidth = 165; // habit labels column width (fits custom icons comfortably)
   const availableGridWidth = containerWidth - horizontalMarginPadding - habitLabelColumnWidth;
 
   // Compute cell dimensions dynamically

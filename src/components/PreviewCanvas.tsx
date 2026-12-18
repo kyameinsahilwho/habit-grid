@@ -361,13 +361,13 @@ export function PreviewCanvas({
                                         <td
                                           className="habit-label-cell"
                                           rowSpan={totalRowsInGroup}
-                                          style={{ width: '165px', maxWidth: '165px' }}
+                                          style={{ width: '172px', maxWidth: '172px' }}
                                         >
                                           <div className="habit-label-content">
                                             <span className="habit-label-emoji">
                                               <HabitIcon
                                                 name={item.habit.icon}
-                                                size={19}
+                                                size={25}
                                                 variant={iconVariant}
                                                 className="habit-icon-svg"
                                               />
@@ -525,7 +525,7 @@ export function PreviewCanvas({
                                 >
                                   <HabitIcon
                                     name={habit.icon}
-                                    size={15}
+                                    size={19}
                                     variant={iconVariant}
                                     className="habit-icon-svg"
                                   />

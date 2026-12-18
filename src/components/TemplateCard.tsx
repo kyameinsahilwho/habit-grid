@@ -37,7 +37,7 @@ export function TemplateCard({ template }: TemplateCardProps) {
                 className="tpl-preview-icon-chip"
                 style={{ borderColor: theme.text }}
               >
-                <HabitIcon name={h.icon} size={16} />
+                <HabitIcon name={h.icon} size={20} />
               </span>
             ))}
           </div>
@@ -70,7 +70,7 @@ export function TemplateCard({ template }: TemplateCardProps) {
         <ul className="tpl-card-habits-list">
           {template.habits.slice(0, 4).map((h, i) => (
             <li key={i}>
-              <HabitIcon name={h.icon} size={16} style={{ color: theme.text }} />
+              <HabitIcon name={h.icon} size={20} style={{ color: theme.text }} />
               <span>{h.name}</span>
             </li>
           ))}

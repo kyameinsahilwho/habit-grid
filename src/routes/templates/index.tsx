@@ -154,9 +154,9 @@ function TemplatesGallery() {
             </p>
           </div>
           <div className="tpl-icon-spotlight-grid">
-            {ALL_ICONS.slice(0, 64).map((icon) => (
+            {ALL_ICONS.slice(0, 60).map((icon) => (
               <div key={icon.id} className="tpl-spotlight-icon" title={icon.title}>
-                <HabitIcon name={icon.id} size={28} />
+                <HabitIcon name={icon.id} size={34} />
               </div>
             ))}
           </div>

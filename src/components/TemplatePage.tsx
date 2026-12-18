@@ -55,7 +55,7 @@ export function TemplatePage({ template }: TemplatePageProps) {
             <div className="tpl-habits-grid">
               {template.habits.map((habit, idx) => (
                 <div key={idx} className="tpl-habit-chip">
-                  <HabitIcon name={habit.icon} size={20} style={{ color: theme.text }} />
+                  <HabitIcon name={habit.icon} size={24} style={{ color: theme.text }} />
                   <span>{habit.name}</span>
                 </div>
               ))}

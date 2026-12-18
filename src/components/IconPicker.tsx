@@ -138,7 +138,7 @@ export function IconPicker({
 
     const rect = trigger.getBoundingClientRect();
     const margin = 12;
-    const popoverWidth = Math.min(460, window.innerWidth - margin * 2);
+    const popoverWidth = Math.min(480, window.innerWidth - margin * 2);
     const estimatedHeight = popoverRef.current?.offsetHeight || 490;
 
     let left = rect.left;
@@ -263,7 +263,7 @@ export function IconPicker({
       {/* Header with live enlarged preview */}
       <div className="icon-picker-hero">
         <div className="icon-picker-preview-box">
-          {previewIcon && <HabitIcon name={previewIcon.id} size={36} variant={iconVariant} />}
+          {previewIcon && <HabitIcon name={previewIcon.id} size={42} variant={iconVariant} />}
         </div>
         <div className="icon-picker-preview-meta">
           <div className="icon-picker-preview-title-row">
@@ -357,7 +357,7 @@ export function IconPicker({
             onClick={() => setActiveCategory(cat.id)}
             title={cat.label}
           >
-            <HabitIcon name={cat.icon} size={13} variant="ink" />
+            <HabitIcon name={cat.icon} size={16} variant="ink" />
             <span>{cat.shortLabel}</span>
             <span className="icon-chip-count">{CATEGORY_COUNTS[cat.id]}</span>
           </button>
@@ -405,7 +405,7 @@ export function IconPicker({
                 onMouseLeave={() => setHoveredIcon(null)}
                 onClick={() => handleSelectIcon(item.id)}
               >
-                <HabitIcon name={item.id} size={26} variant={iconVariant} />
+                <HabitIcon name={item.id} size={32} variant={iconVariant} />
                 <span className="icon-list-item-label">{item.title}</span>
               </button>
             );

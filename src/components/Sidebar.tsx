@@ -204,7 +204,7 @@ export function Sidebar({
                     title="Choose from 371 custom icons"
                     aria-label="Choose habit icon"
                   >
-                    <HabitIcon name={selectedIcon} size={21} variant={currentIconVariant} />
+                    <HabitIcon name={selectedIcon} size={26} variant={currentIconVariant} />
                   </button>
                   <input
                     type="text"
@@ -243,7 +243,7 @@ export function Sidebar({
                       className="quick-add-chip"
                       onClick={() => onAddHabit(preset.name, preset.icon)}
                     >
-                      <HabitIcon name={preset.icon} size={13} variant={currentIconVariant} />
+                      <HabitIcon name={preset.icon} size={16} variant={currentIconVariant} />
                       <span>{preset.name}</span>
                     </button>
                   ))}
@@ -292,7 +292,7 @@ export function Sidebar({
                             setActivePickerId(activePickerId === habit.id ? null : habit.id)
                           }
                         >
-                          <HabitIcon name={habit.icon} size={19} variant={currentIconVariant} />
+                          <HabitIcon name={habit.icon} size={24} variant={currentIconVariant} />
                         </button>
                         <span
                           className="habit-item-name"
@@ -549,7 +549,7 @@ export function Sidebar({
                       className={`option-card${currentIconVariant === v.id ? ' active' : ''}`}
                       onClick={() => handleConfigChange('iconVariant', v.id)}
                     >
-                      <HabitIcon name="flame-streak" size={22} variant={v.id} />
+                      <HabitIcon name="flame-streak" size={28} variant={v.id} />
                       <span className="option-card-label">{v.label}</span>
                     </button>
                   ))}

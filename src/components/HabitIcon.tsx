@@ -28,10 +28,10 @@ export function HabitIcon({
       xmlns="http://www.w3.org/2000/svg"
       width={size}
       height={size}
-      viewBox="0 0 32 32"
+      viewBox="1.8 1.8 28.4 28.4"
       fill="none"
       stroke="currentColor"
-      strokeWidth={variant === 'bold' ? 2.1 : 1.75}
+      strokeWidth={variant === 'bold' ? 2.85 : variant === 'ink' ? 2.25 : 2.35}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={`hg-icon hg-variant-${variant}${className ? ` ${className}` : ''}`}
@@ -39,6 +39,7 @@ export function HabitIcon({
         display: 'inline-block',
         verticalAlign: 'middle',
         flexShrink: 0,
+        overflow: 'visible',
         ...style,
       }}
       role={title ? 'img' : undefined}

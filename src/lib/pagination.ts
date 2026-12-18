@@ -52,7 +52,7 @@ export function paginateHabits({
         : letterWidth;
 
   const horizontalMarginPadding = 100; // 50px padding * 2
-  const habitLabelColumnWidth = 165; // habit labels column width (fits custom icons comfortably)
+  const habitLabelColumnWidth = 172; // habit labels column width (fits bold custom icons comfortably)
   const availableGridWidth = containerWidth - horizontalMarginPadding - habitLabelColumnWidth;
 
   // Compute cell dimensions dynamically
